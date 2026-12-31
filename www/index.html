@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Escaping Hell</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0a0608; color: #f5f0eb;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .overlay {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, rgba(20, 8, 12, 0.88), rgba(6, 2, 4, 0.96));
+      padding: env(safe-area-inset-top, 16px) env(safe-area-inset-right, 16px) env(safe-area-inset-bottom, 16px) env(safe-area-inset-left, 16px);
+      z-index: 20; transition: opacity 0.2s ease;
+    }
+    .hidden { display: none !important; }
+
+    h1.title {
+      font-size: clamp(2.2rem, 6vw, 4.2rem);
+      font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;
+      background: linear-gradient(180deg, #ffd166 0%, #ff5a1f 55%, #b3001b 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 18px rgba(255, 60, 0, 0.55));
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      font-size: clamp(0.8rem, 2vw, 1rem); color: #d8c2b8; letter-spacing: 0.2em;
+      text-transform: uppercase; margin-bottom: 18px; text-align: center;
+    }
+
+    .panel {
+      width: min(860px, 95vw);
+      background: rgba(18, 10, 14, 0.88);
+      border: 1px solid rgba(255, 90, 31, 0.35);
+      border-radius: 14px; padding: 14px 16px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.65);
+    }
+    .row-label {
+      font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase;
+      color: #ff9f43; margin: 6px 0 8px; font-weight: 700;
+    }
+    .card-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px;
+    }
+    .card {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px; padding: 10px; cursor: pointer; text-align: left;
+      transition: transform 0.12s, border-color 0.12s, background 0.12s;
+    }
+    .card:hover { transform: translateY(-1px); border-color: rgba(255, 160, 60, 0.6); }
+    .card.active {
+      background: linear-gradient(135deg, rgba(255, 69, 0, 0.26), rgba(140, 0, 20, 0.32));
+      border-color: #ffaa33; box-shadow: 0 0 14px rgba(255, 90, 31, 0.35);
+    }
+    .card .name { font-weight: 800; font-size: 0.92rem; color: #fff; }
+    .card .desc { font-size: 0.72rem; color: #cbb8b0; margin-top: 3px; line-height: 1.25; }
+    .story-box {
+      font-size: 0.78rem; color: #f0dfd5; background: rgba(0,0,0,0.35);
+      border-left: 3px solid #ff5a1f; padding: 8px 10px; border-radius: 4px;
+      margin: 6px 0 14px; font-style: italic;
+    }
+
+    .btn-primary {
+      width: 100%; padding: 14px; border: none; border-radius: 10px; cursor: pointer;
+      font-size: 1.05rem; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
+      color: #140806;
+      background: linear-gradient(90deg, #ffb703, #fb5607, #ffbe0b);
+      box-shadow: 0 6px 24px rgba(251, 86, 7, 0.45);
+      transition: transform 0.1s;
+    }
+    .btn-primary:active { transform: scale(0.98); }
+
+    /* HUD */
+    #hud {
+      position: fixed; top: env(safe-area-inset-top, 10px); left: env(safe-area-inset-left, 14px);
+      right: env(safe-area-inset-right, 14px);
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 10; font-weight: 800;
+    }
+    .hud-box {
+      background: rgba(12, 6, 8, 0.65); border: 1px solid rgba(255, 120, 40, 0.35);
+      border-radius: 10px; padding: 6px 12px; backdrop-filter: blur(4px);
+    }
+    .hud-val { font-size: 1.2rem; color: #ffd166; }
+    .hud-lbl { font-size: 0.62rem; letter-spacing: 0.14em; color: #d8c2b8; text-transform: uppercase; }
+    .power-bar { display: flex; gap: 6px; margin-top: 4px; }
+    .pill {
+      font-size: 0.68rem; padding: 2px 8px; border-radius: 99px;
+      background: rgba(255, 90, 31, 0.25); border: 1px solid #ff9f43; color: #fff;
+    }
+
+    /* Mobile Touch Buttons */
+    #touch-controls {
+      position: fixed; bottom: env(safe-area-inset-bottom, 16px); left: 0; right: 0;
+      display: flex; justify-content: space-between; padding: 0 18px;
+      pointer-events: none; z-index: 12;
+    }
+    .touch-btn {
+      pointer-events: auto; width: 88px; height: 88px; border-radius: 50%;
+      background: rgba(20, 10, 12, 0.45); border: 2px solid rgba(255, 180, 60, 0.45);
+      color: #ffd166; font-weight: 900; font-size: 0.85rem; letter-spacing: 0.08em;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(3px);
+    }
+    .touch-btn:active { background: rgba(255, 90, 31, 0.55); transform: scale(0.94); }
+
+    @media (max-width: 600px) {
+      .card-grid { grid-template-columns: 1fr; }
+      .panel { max-height: 82vh; overflow-y: auto; }
+      .touch-btn { width: 76px; height: 76px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="hud-box">
+      <div class="hud-lbl">Distance</div>
+      <div class="hud-val" id="hud-dist">0m</div>
+      <div class="power-bar" id="hud-powers"></div>
+    </div>
+    <div class="hud-box" style="text-align:right">
+      <div class="hud-lbl">Souls</div>
+      <div class="hud-val" id="hud-souls">0</div>
+      <div class="hud-lbl" id="hud-best" style="margin-top:2px">Best: 0m</div>
+    </div>
+  </div>
+
+  <div id="touch-controls" class="hidden">
+    <div class="touch-btn" id="btn-slide">SLIDE</div>
+    <div class="touch-btn" id="btn-jump">JUMP</div>
+  </div>
+
+  <!-- START / MENU SCREEN -->
+  <div id="menu" class="overlay">
+    <h1 class="title">Escaping Hell</h1>
+    <div class="subtitle">Run. Slide. Survive the Pursuit.</div>
+    <div class="panel">
+      <div class="row-label">Select Realm</div>
+      <div class="card-grid" id="map-cards"></div>
+      <div class="story-box" id="story-box"></div>
+
+      <div class="row-label">Select Runner</div>
+      <div class="card-grid" id="char-cards"></div>
+
+      <button class="btn-primary" id="btn-start">Escape Now</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div id="gameover" class="overlay hidden">
+    <h1 class="title" style="font-size:clamp(2rem,5vw,3.4rem)">Caught</h1>
+    <div class="subtitle" id="go-killer">The Hound Claimed You</div>
+    <div class="panel" style="max-width:420px; text-align:center">
+      <div style="display:flex; justify-content:space-around; margin:8px 0 18px">
+        <div>
+          <div class="hud-lbl">Distance</div>
+          <div class="hud-val" id="go-dist">0m</div>
+        </div>
+        <div>
+          <div class="hud-lbl">Souls</div>
+          <div class="hud-val" id="go-souls">0</div>
+        </div>
+        <div>
+          <div class="hud-lbl">Best</div>
+          <div class="hud-val" id="go-best">0m</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="btn-retry" style="margin-bottom:10px">Run Again</button>
+      <button class="btn-primary" id="btn-menu" style="background:#2b1920; color:#f5f0eb; box-shadow:none; border:1px solid rgba(255,255,255,0.2)">Change Map / Runner</button>
+    </div>
+  </div>
+
+  <script>
+    // ---------- DATA ----------
+    const MAPS = [
+      {
+        id: 'tartarus', name: 'Ashlands of Tartarus', pursuer: 'Brimstone Hound',
+        story: 'Volcanic cracks split the obsidian wastes. A chained Brimstone Hound has caught your scent—do not stumble.',
+        skyTop: '#160508', skyBot: '#4a120a', ground: '#1a0b09', accent: '#ff5a1f', fog: 'rgba(255,80,20,0.12)',
+        hazardColor: '#ff3b00'
+      },
+      {
+        id: 'catacombs', name: 'The Sunken Catacombs', pursuer: 'Crypt Wraith',
+        story: 'Flooded tombs echo with iron chains. The Crypt Wraith glides behind you, reaping every soul that slows down.',
+        skyTop: '#050f12', skyBot: '#0f2c30', ground: '#0b181a', accent: '#2ec4b6', fog: 'rgba(46,196,182,0.12)',
+        hazardColor: '#3ef0dc'
+      },
+      {
+        id: 'citadel', name: 'Crimson Citadel', pursuer: 'Infernal Warden',
+        story: 'High spires drip with ember rain. The Infernal Warden stalks the bridges with a burning spiked mace.',
+        skyTop: '#1a020a', skyBot: '#5c061d', ground: '#1c060c', accent: '#ffd166', fog: 'rgba(255,20,60,0.14)',
+        hazardColor: '#ff1e42'
+      }
+    ];
+
+    const CHARS = [
+      { id: 'vex', name: 'Vex', role: 'The Shadow', color: '#a855f7', scarf: '#e879f9', perk: 'Double-Jump Boost', jumpMult: 1.08, speedMult: 1.0, slideBonus: 1.0 },
+      { id: 'kael', name: 'Kael', role: 'The Exile', color: '#ff5a1f', scarf: '#ffd166', perk: 'Fast Sprint', jumpMult: 1.0, speedMult: 1.07, slideBonus: 1.0 },
+      { id: 'nyx', name: 'Nyx', role: 'The Revenant', color: '#2ec4b6', scarf: '#9bf6ff', perk: 'Longer Slide', jumpMult: 1.02, speedMult: 1.0, slideBonus: 1.25 }
+    ];
+
+    const POWER_TYPES = [
+      { id: 'shield', label: 'SHIELD', color: '#ffd166', dur: 12 },
+      { id: 'dash', label: 'SOUL DASH', color: '#ff5a1f', dur: 3.5 },
+      { id: 'slow', label: 'TIME RIFT', color: '#38bdf8', dur: 5 },
+      { id: 'surge', label: '2X SOULS', color: '#a855f7', dur: 8 }
+    ];
+
+    let selectedMap = MAPS[0];
+    let selectedChar = CHARS[0];
+    let bestDist = parseInt(localStorage.getItem('eh_best') || '0', 10);
+
+    // ---------- UI SETUP ----------
+    const mapCardsEl = document.getElementById('map-cards');
+    const charCardsEl = document.getElementById('char-cards');
+    const storyBoxEl = document.getElementById('story-box');
+
+    function renderMenu() {
+      mapCardsEl.innerHTML = '';
+      MAPS.forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'card' + (selectedMap.id === m.id ? ' active' : '');
+        div.innerHTML = `<div class="name">${m.name}</div><div class="desc">Pursuer: ${m.pursuer}</div>`;
+        div.onclick = () => { selectedMap = m; renderMenu(); };
+        mapCardsEl.appendChild(div);
+      });
+      storyBoxEl.textContent = selectedMap.story;
+
+      charCardsEl.innerHTML = '';
+      CHARS.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'card' + (selectedChar.id === c.id ? ' active' : '');
+        div.innerHTML = `<div class="name">${c.name} <span style="color:${c.color};font-size:0.75rem">• ${c.role}</span></div><div class="desc">${c.perk}</div>`;
+        div.onclick = () => { selectedChar = c; renderMenu(); };
+        charCardsEl.appendChild(div);
+      });
+    }
+    renderMenu();
+
+    // ---------- AUDIO ----------
+    let audioCtx = null;
+    function beep(freq, dur, type = 'triangle', vol = 0.08) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    // ---------- CANVAS ----------
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, groundY = 0;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      groundY = H * 0.78;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ---------- GAME STATE ----------
+    let state = 'menu';
+    let lastTime = 0;
+    let speed = 380;
+    let dist = 0;
+    let souls = 0;
+    let shake = 0;
+    let hitStop = 0;
+    let pursuerGap = 170; // smaller = closer to catching player
+    let bgScroll = 0;
+    let spawnTimer = 1.2;
+    let soulTimer = 0.6;
+    let powerTimer = 7;
+
+    const player = {
+      x: 0, y: 0, vy: 0, w: 34, h: 66,
+      jumps: 0, sliding: false, slideT: 0, runPhase: 0,
+      shield: false, dashT: 0, slowT: 0, surgeT: 0, invulnT: 0
+    };
+    let obstacles = [];
+    let collectibles = [];
+    let particles = [];
+    let speedLines = [];
+    let rings = [];
+
+    function spawnParticles(x, y, color, count = 10, vxBase = -120, spread = 220) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x, y,
+          vx: vxBase + (Math.random() - 0.5) * spread,
+          vy: (Math.random() - 0.8) * spread,
+          size: 2 + Math.random() * 4,
+          life: 0.25 + Math.random() * 0.35,
+          maxLife: 0.6,
+          color
+        });
+      }
+    }
+
+    function startGame() {
+      state = 'playing';
+      speed = 390 * selectedChar.speedMult;
+      dist = 0; souls = 0; shake = 0; hitStop = 0; pursuerGap = 180;
+      spawnTimer = 1.1; soulTimer = 0.5; powerTimer = 6;
+      player.x = Math.min(W * 0.28, 260);
+      player.y = groundY;
+      player.vy = 0; player.jumps = 0; player.sliding = false; player.slideT = 0;
+      player.shield = false; player.dashT = 0; player.slowT = 0; player.surgeT = 0; player.invulnT = 0;
+      obstacles = []; collectibles = []; particles = []; rings = []; speedLines = [];
+      document.getElementById('menu').classList.add('hidden');
+      document.getElementById('gameover').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+      document.getElementById('touch-controls').classList.remove('hidden');
+      document.getElementById('hud-best').textContent = `Best: ${bestDist}m`;
+      beep(320, 0.15, 'sawtooth', 0.06);
+    }
+
+    function endGame() {
+      state = 'gameover';
+      const d = Math.floor(dist);
+      if (d > bestDist) { bestDist = d; localStorage.setItem('eh_best', String(bestDist)); }
+      document.getElementById('hud').classList.add('hidden');
+      document.getElementById('touch-controls').classList.add('hidden');
+      document.getElementById('gameover').classList.remove('hidden');
+      document.getElementById('go-killer').textContent = `The ${selectedMap.pursuer} Claimed You`;
+      document.getElementById('go-dist').textContent = `${d}m`;
+      document.getElementById('go-souls').textContent = `${souls}`;
+      document.getElementById('go-best').textContent = `${bestDist}m`;
+      beep(110, 0.4, 'sawtooth', 0.1);
+    }
+
+    function doJump() {
+      if (state !== 'playing') return;
+      if (player.jumps < 2) {
+        player.sliding = false;
+        player.vy = (player.jumps === 0 ? -720 : -640) * selectedChar.jumpMult;
+        player.jumps++;
+        if (player.jumps === 2) {
+          rings.push({ x: player.x, y: player.y - 6, r: 8, maxR: 48, color: selectedChar.scarf, life: 0.3 });
+          spawnParticles(player.x, player.y, selectedChar.scarf, 14, -80, 260);
+          beep(520, 0.12, 'triangle', 0.07);
+        } else {
+          spawnParticles(player.x, player.y, selectedMap.accent, 8, -100, 160);
+          beep(360, 0.1, 'triangle', 0.06);
+        }
+      }
+    }
+
+    function doSlide() {
+      if (state !== 'playing') return;
+      if (player.y < groundY - 4) {
+        player.vy = Math.max(player.vy, 760);
+      }
+      player.sliding = true;
+      player.slideT = 0.55 * selectedChar.slideBonus;
+      spawnParticles(player.x - 10, groundY, '#ffd166', 10, -220, 140);
+      beep(180, 0.1, 'square', 0.04);
+    }
+
+    // ---------- INPUT ----------
+    window.addEventListener('keydown', e => {
+      if (['ArrowUp', 'Space', 'KeyW'].includes(e.code)) { e.preventDefault(); doJump(); }
+      if (['ArrowDown', 'KeyS'].includes(e.code)) { e.preventDefault(); doSlide(); }
+    });
+    document.getElementById('btn-jump').addEventListener('touchstart', e => { e.preventDefault(); doJump(); }, { passive: false });
+    document.getElementById('btn-slide').addEventListener('touchstart', e => { e.preventDefault(); doSlide(); }, { passive: false });
+    document.getElementById('btn-jump').addEventListener('mousedown', doJump);
+    document.getElementById('btn-slide').addEventListener('mousedown', doSlide);
+
+    let touchY = null;
+    canvas.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+    canvas.addEventListener('touchmove', e => {
+      if (touchY === null) return;
+      const dy = e.touches[0].clientY - touchY;
+      if (dy < -30) { doJump(); touchY = null; }
+      else if (dy > 30) { doSlide(); touchY = null; }
+    }, { passive: true });
+
+    document.getElementById('btn-start').onclick = startGame;
+    document.getElementById('btn-retry').onclick = startGame;
+    document.getElementById('btn-menu').onclick = () => {
+      state = 'menu';
+      document.getElementById('gameover').classList.add('hidden');
+      document.getElementById('menu').classList.remove('hidden');
+    };
+
+    // ---------- LOOP ----------
+    function update(dt) {
+      if (state !== 'playing') return;
+      if (hitStop > 0) { hitStop -= dt; return; }
+
+      const slowFactor = player.slowT > 0 ? 0.65 : 1;
+      const dashFactor = player.dashT > 0 ? 1.55 : 1;
+      const effSpeed = speed * slowFactor * dashFactor;
+
+      speed = Math.min(760, speed + dt * 9);
+      dist += (effSpeed * dt) / 14;
+      bgScroll += effSpeed * dt;
+      player.runPhase += dt * (effSpeed / 36);
+
+      if (player.dashT > 0) {
+        player.dashT -= dt;
+        speedLines.push({ x: W, y: Math.random() * H, len: 60 + Math.random() * 120, color: '#ffd166' });
+      }
+      if (player.slowT > 0) player.slowT -= dt;
+      if (player.surgeT > 0) player.surgeT -= dt;
+      if (player.invulnT > 0) player.invulnT -= dt;
+      if (shake > 0) shake = Math.max(0, shake - dt * 28);
+
+      // Recover pursuer gap slowly when running cleanly
+      pursuerGap = Math.min(190, pursuerGap + dt * 5.5);
+
+      // Player physics
+      if (player.sliding) {
+        player.slideT -= dt;
+        spawnParticles(player.x - 14, groundY - 4, selectedMap.accent, 1, -effSpeed * 0.5, 40);
+        if (player.slideT <= 0) player.sliding = false;
+      }
+      player.vy += 2050 * dt;
+      player.y += player.vy * dt;
+      if (player.y >= groundY) {
+        player.y = groundY; player.vy = 0; player.jumps = 0;
+      }
+
+      // Spawn hazards
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        const isHigh = Math.random() < 0.42;
+        obstacles.push({
+          x: W + 60,
+          type: isHigh ? 'high' : 'low',
+          w: isHigh ? 56 : 36,
+          h: isHigh ? 46 : 44,
+          y: isHigh ? groundY - 82 : groundY - 44,
+          hit: false
+        });
+        spawnTimer = Math.max(0.68, 1.45 - dist / 1800) + Math.random() * 0.45;
+      }
+
+      // Spawn souls
+      soulTimer -= dt;
+      if (soulTimer <= 0) {
+        const high = Math.random() < 0.5;
+        collectibles.push({ x: W + 40, y: high ? groundY - 105 : groundY - 34, kind: 'soul', r: 9 });
+        soulTimer = 0.55 + Math.random() * 0.6;
+      }
+
+      // Spawn power-ups
+      powerTimer -= dt;
+      if (powerTimer <= 0) {
+        const p = POWER_TYPES[Math.floor(Math.random() * POWER_TYPES.length)];
+        collectibles.push({ x: W + 40, y: groundY - 95, kind: 'power', power: p, r: 14 });
+        powerTimer = 7 + Math.random() * 5;
+      }
+
+      // Player hitbox
+      const pH = player.sliding ? 30 : player.h;
+      const px = player.x - player.w / 2;
+      const py = player.y - pH;
+
+      // Update obstacles
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.x -= effSpeed * dt;
+        if (!o.hit && px + player.w > o.x + 6 && px < o.x + o.w - 6 && py + pH > o.y + 6 && py < o.y + o.h - 4) {
+          o.hit = true;
+          if (player.dashT > 0 || player.invulnT > 0) {
+            spawnParticles(o.x, o.y + 20, '#ffd166', 16, 80, 280);
+            shake = 6;
+          } else if (player.shield) {
+            player.shield = false; player.invulnT = 0.9;
+            spawnParticles(player.x, player.y - 30, '#ffd166', 22, 0, 320);
+            shake = 10; hitStop = 0.05;
+            beep(260, 0.2, 'sawtooth', 0.08);
+          } else {
+            pursuerGap -= 88;
+            player.invulnT = 0.85;
+            shake = 14; hitStop = 0.06;
+            spawnParticles(player.x, player.y - 30, '#ff1e42', 20, -140, 280);
+            beep(140, 0.22, 'sawtooth', 0.1);
+            if (pursuerGap <= 28) { endGame(); return; }
+          }
+        }
+        if (o.x + o.w < -60) obstacles.splice(i, 1);
+      }
+
+      // Update collectibles
+      for (let i = collectibles.length - 1; i >= 0; i--) {
+        const c = collectibles[i];
+        c.x -= effSpeed * dt;
+        const dx = c.x - player.x, dy = c.y - (py + pH / 2);
+        if (Math.hypot(dx, dy) < 34) {
+          if (c.kind === 'soul') {
+            souls += player.surgeT > 0 ? 2 : 1;
+            spawnParticles(c.x, c.y, selectedMap.accent, 6, -60, 120);
+            beep(660, 0.06, 'sine', 0.04);
+          } else {
+            const p = c.power;
+            if (p.id === 'shield') player.shield = true;
+            if (p.id === 'dash') player.dashT = p.dur;
+            if (p.id === 'slow') player.slowT = p.dur;
+            if (p.id === 'surge') player.surgeT = p.dur;
+            rings.push({ x: player.x, y: player.y - 30, r: 10, maxR: 70, color: p.color, life: 0.35 });
+            spawnParticles(c.x, c.y, p.color, 18, 0, 260);
+            beep(780, 0.18, 'triangle', 0.08);
+          }
+          collectibles.splice(i, 1);
+          continue;
+        }
+        if (c.x < -40) collectibles.splice(i, 1);
+      }
+
+      // Update VFX
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const r = rings[i];
+        r.r += (r.maxR - r.r) * dt * 10; r.life -= dt;
+        if (r.life <= 0) rings.splice(i, 1);
+      }
+      for (let i = speedLines.length - 1; i >= 0; i--) {
+        speedLines[i].x -= effSpeed * 2.2 * dt;
+        if (speedLines[i].x + speedLines[i].len < 0) speedLines.splice(i, 1);
+      }
+
+      // HUD
+      document.getElementById('hud-dist').textContent = `${Math.floor(dist)}m`;
+      document.getElementById('hud-souls').textContent = `${souls}`;
+      const pBar = document.getElementById('hud-powers');
+      let pills = '';
+      if (player.shield) pills += `<span class="pill" style="border-color:#ffd166">SHIELD</span>`;
+      if (player.dashT > 0) pills += `<span class="pill" style="border-color:#ff5a1f">DASH ${player.dashT.toFixed(1)}s</span>`;
+      if (player.slowT > 0) pills += `<span class="pill" style="border-color:#38bdf8">SLOW ${player.slowT.toFixed(1)}s</span>`;
+      if (player.surgeT > 0) pills += `<span class="pill" style="border-color:#a855f7">2X ${player.surgeT.toFixed(1)}s</span>`;
+      pBar.innerHTML = pills;
+    }
+
+    function draw() {
+      ctx.save();
+      if (shake > 0) {
+        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      }
+
+      // Sky
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, selectedMap.skyTop);
+      g.addColorStop(1, selectedMap.skyBot);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      // Parallax pillars/mountains
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      const step = 180;
+      const offset = (bgScroll * 0.25) % step;
+      for (let x = -step; x < W + step; x += step) {
+        const h = 110 + Math.abs(Math.sin((x + bgScroll * 0.002) * 0.01)) * 90;
+        ctx.beginPath();
+        ctx.moveTo(x - offset, groundY);
+        ctx.lineTo(x - offset + step * 0.5, groundY - h);
+        ctx.lineTo(x - offset + step, groundY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Speed lines
+      ctx.lineWidth = 2;
+      speedLines.forEach(l => {
+        ctx.strokeStyle = 'rgba(255,210,100,0.45)';
+        ctx.beginPath(); ctx.moveTo(l.x, l.y); ctx.lineTo(l.x + l.len, l.y); ctx.stroke();
+      });
+
+      // Ground
+      ctx.fillStyle = selectedMap.ground;
+      ctx.fillRect(0, groundY, W, H - groundY);
+      ctx.fillStyle = selectedMap.accent;
+      ctx.fillRect(0, groundY, W, 3);
+
+      // Ground dash marks
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      const gOff = bgScroll % 90;
+      for (let x = -gOff; x < W; x += 90) {
+        ctx.fillRect(x, groundY + 14, 38, 4);
+      }
+
+      // Obstacles
+      obstacles.forEach(o => {
+        ctx.fillStyle = selectedMap.hazardColor;
+        ctx.shadowColor = selectedMap.hazardColor;
+        ctx.shadowBlur = 12;
+        if (o.type === 'low') {
+          ctx.beginPath();
+          ctx.moveTo(o.x, o.y + o.h);
+          ctx.lineTo(o.x + o.w / 2, o.y);
+          ctx.lineTo(o.x + o.w, o.y + o.h);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.fillRect(o.x, o.y, o.w, o.h);
+          ctx.fillStyle = '#0a0608';
+          ctx.fillRect(o.x + 6, o.y + 6, o.w - 12, o.h - 16);
+        }
+        ctx.shadowBlur = 0;
+      });
+
+      // Collectibles
+      collectibles.forEach(c => {
+        ctx.shadowBlur = 14;
+        if (c.kind === 'soul') {
+          ctx.fillStyle = selectedMap.accent;
+          ctx.shadowColor = selectedMap.accent;
+          ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = c.power.color;
+          ctx.shadowColor = c.power.color;
+          ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+      });
+
+      // Pursuer silhouette
+      const purX = player.x - pursuerGap;
+      const bob = Math.sin(player.runPhase * 1.1) * 8;
+      ctx.fillStyle = '#080406';
+      ctx.shadowColor = selectedMap.hazardColor;
+      ctx.shadowBlur = 20;
+      ctx.beginPath();
+      ctx.arc(purX, groundY - 46 + bob, 32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = selectedMap.hazardColor;
+      ctx.beginPath();
+      ctx.arc(purX + 12, groundY - 52 + bob, 5, 0, Math.PI * 2);
+      ctx.arc(purX + 24, groundY - 44 + bob, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Player
+      const pH = player.sliding ? 30 : player.h;
+      const py = player.y - pH;
+      // Scarf trail
+      ctx.strokeStyle = selectedChar.scarf;
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(player.x - 4, py + 12);
+      ctx.quadraticCurveTo(
+        player.x - 32, py + 8 + Math.sin(player.runPhase * 2) * 10,
+        player.x - 58, py + 18 + Math.cos(player.runPhase * 2) * 10
+      );
+      ctx.stroke();
+
+      // Body
+      ctx.fillStyle = player.invulnT > 0 && Math.floor(player.invulnT * 14) % 2 ? '#fff' : selectedChar.color;
+      ctx.fillRect(player.x - player.w / 2, py, player.w, pH);
+      // Eyes
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(player.x + 4, py + 8, 8, 4);
+
+      if (player.shield) {
+        ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(player.x, py + pH / 2, 42, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Rings
+      rings.forEach(r => {
+        ctx.globalAlpha = Math.max(0, r.life / 0.35);
+        ctx.strokeStyle = r.color; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+
+      // Particles
+      particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      });
+      ctx.globalAlpha = 1;
+
+      // Danger vignette when pursuer is close
+      if (pursuerGap < 110 && state === 'playing') {
+        const alpha = (110 - pursuerGap) / 160;
+        const vg = ctx.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, W * 0.7);
+        vg.addColorStop(0, 'rgba(255,0,0,0)');
+        vg.addColorStop(1, `rgba(255,0,20,${alpha})`);
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      ctx.restore();
+    }
+
+    function loop(ts) {
+      if (!lastTime) lastTime = ts;
+      const dt = Math.min((ts - lastTime) / 1000, 0.05);
+      lastTime = ts;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
