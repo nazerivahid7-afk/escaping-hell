@@ -1,0 +1,17 @@
+{
+  "name": "escaping-hell",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Escaping Hell - High-speed side-scrolling runner",
+  "scripts": {
+    "cap:add": "npx cap add android",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}
